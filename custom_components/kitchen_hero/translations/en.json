@@ -1,0 +1,90 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Kitchen Hero",
+        "description": "Enter the API base URL and a personal access token (kh_pat_…).",
+        "data": {
+          "token": "Access token (kh_pat_…)",
+          "base_url": "API base URL"
+        }
+      },
+      "reauth_confirm": {
+        "title": "New token for {household}",
+        "description": "The token stopped working. Enter a new one for the same account.",
+        "data": {
+          "token": "Access token (kh_pat_…)"
+        }
+      }
+    },
+    "error": {
+      "invalid_token": "That is not a valid token (kh_pat_…).",
+      "invalid_auth": "The token is invalid, revoked or expired.",
+      "cannot_connect": "Cannot reach the API.",
+      "missing_scopes": "The token lacks scopes: {missing}",
+      "https_required": "The URL must start with https://"
+    },
+    "abort": {
+      "already_configured": "This household is already set up.",
+      "reauth_successful": "New token saved.",
+      "wrong_account": "The token belongs to a different account or household."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Kitchen Hero",
+        "data": {
+          "ingredients_list": "Put a planned recipe's ingredients on this list"
+        },
+        "data_description": {
+          "ingredients_list": "Applies to voice planning, the calendar and the plan_meal action."
+        }
+      }
+    }
+  },
+  "entity": {
+    "calendar": {
+      "meal_plan": {
+        "name": "Meal plan"
+      }
+    }
+  },
+  "selector": {
+    "slot": {
+      "options": {
+        "breakfast": "Breakfast",
+        "lunch": "Lunch",
+        "dinner": "Dinner"
+      }
+    }
+  },
+  "services": {
+    "plan_meal": {
+      "name": "Plan a meal",
+      "description": "Plans a meal. If the name matches a recipe, the recipe is linked.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Household",
+          "description": "Only needed with several households."
+        },
+        "date": {
+          "name": "Day",
+          "description": "Day of the meal."
+        },
+        "slot": {
+          "name": "Slot",
+          "description": "Breakfast, lunch or dinner."
+        },
+        "meal": {
+          "name": "Meal",
+          "description": "Recipe title or free text."
+        },
+        "add_ingredients_to": {
+          "name": "Ingredients to list",
+          "description": "Puts the recipe's ingredients on this list (else the list from the options)."
+        }
+      }
+    }
+  }
+}

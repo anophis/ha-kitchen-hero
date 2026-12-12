@@ -1,0 +1,8 @@
+{
+  "entity": {
+    "calendar": { "meal_plan": { "default": "mdi:silverware-fork-knife" } }
+  },
+  "services": {
+    "plan_meal": { "service": "mdi:silverware-fork-knife" }
+  }
+}

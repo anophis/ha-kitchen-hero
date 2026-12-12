@@ -1,0 +1,33 @@
+plan_meal:
+  fields:
+    config_entry_id:
+      required: false
+      selector:
+        config_entry:
+          integration: kitchen_hero
+    date:
+      required: true
+      example: "2026-12-13"
+      selector:
+        date:
+    slot:
+      required: false
+      default: dinner
+      selector:
+        select:
+          translation_key: slot
+          options:
+            - breakfast
+            - lunch
+            - dinner
+    meal:
+      required: true
+      example: Lasagne
+      selector:
+        text:
+    add_ingredients_to:
+      required: false
+      selector:
+        entity:
+          integration: kitchen_hero
+          domain: todo

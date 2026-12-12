@@ -1,0 +1,90 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Kitchen Hero",
+        "description": "API-Adresse und persönlichen Zugang (kh_pat_…) eingeben.",
+        "data": {
+          "token": "Zugang (kh_pat_…)",
+          "base_url": "API-Adresse"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Neuer Zugang für {household}",
+        "description": "Der Zugang funktioniert nicht mehr. Gib einen neuen für dasselbe Konto ein.",
+        "data": {
+          "token": "Zugang (kh_pat_…)"
+        }
+      }
+    },
+    "error": {
+      "invalid_token": "Das ist kein gültiger Zugang (kh_pat_…).",
+      "invalid_auth": "Der Zugang ist ungültig, widerrufen oder abgelaufen.",
+      "cannot_connect": "Die API ist nicht erreichbar.",
+      "missing_scopes": "Dem Zugang fehlen Rechte: {missing}",
+      "https_required": "Die Adresse muss mit https:// beginnen."
+    },
+    "abort": {
+      "already_configured": "Dieser Haushalt ist schon eingerichtet.",
+      "reauth_successful": "Neuer Zugang gespeichert.",
+      "wrong_account": "Der Zugang gehört zu einem anderen Konto oder Haushalt."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Kitchen Hero",
+        "data": {
+          "ingredients_list": "Zutaten geplanter Rezepte auf diese Liste setzen"
+        },
+        "data_description": {
+          "ingredients_list": "Gilt für Planen per Sprache, Kalender und die Aktion plan_meal."
+        }
+      }
+    }
+  },
+  "entity": {
+    "calendar": {
+      "meal_plan": {
+        "name": "Essensplan"
+      }
+    }
+  },
+  "selector": {
+    "slot": {
+      "options": {
+        "breakfast": "Frühstück",
+        "lunch": "Mittagessen",
+        "dinner": "Abendessen"
+      }
+    }
+  },
+  "services": {
+    "plan_meal": {
+      "name": "Mahlzeit planen",
+      "description": "Plant eine Mahlzeit im Essensplan. Passt der Name zu einem Rezept, wird das Rezept verknüpft.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Haushalt",
+          "description": "Nur nötig bei mehreren Haushalten."
+        },
+        "date": {
+          "name": "Tag",
+          "description": "Tag der Mahlzeit."
+        },
+        "slot": {
+          "name": "Mahlzeit",
+          "description": "Frühstück, Mittag- oder Abendessen."
+        },
+        "meal": {
+          "name": "Gericht",
+          "description": "Rezepttitel oder freier Text."
+        },
+        "add_ingredients_to": {
+          "name": "Zutaten auf Liste",
+          "description": "Setzt die Zutaten des Rezepts auf diese Liste (sonst die Liste aus den Optionen)."
+        }
+      }
+    }
+  }
+}

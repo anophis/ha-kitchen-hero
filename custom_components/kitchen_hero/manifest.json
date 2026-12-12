@@ -1,0 +1,21 @@
+{
+  "domain": "kitchen_hero",
+  "name": "Kitchen Hero",
+  "after_dependencies": [
+    "cloud",
+    "conversation"
+  ],
+  "codeowners": [
+    "@anophis"
+  ],
+  "config_flow": true,
+  "dependencies": [
+    "webhook"
+  ],
+  "documentation": "https://github.com/anophis/ha-kitchen-hero",
+  "integration_type": "service",
+  "iot_class": "cloud_push",
+  "issue_tracker": "https://github.com/anophis/ha-kitchen-hero/issues",
+  "requirements": [],
+  "version": "0.1.0"
+}

@@ -1,0 +1,12 @@
+# AGENTS.md
+
+Home Assistant custom integration `kitchen_hero`. Private use: no README, no product description or links in this
+repository. The API base URL is entered in the config flow, never hard-coded. Code and git in English.
+
+- `api.py` REST client (v1), `coordinator.py` polling (15 min) + change-feed refresh, `todo.py` one to-do entity
+  per list (no device, so Assist matches the list name), `calendar.py` meal plan, `meals.py` day/slot parsing,
+  `voice.py` sentence triggers, `push.py` signed webhook via Home Assistant Cloud, `config_flow.py` URL + token,
+  reauth, options.
+- Never log the token, webhook secret or list contents.
+- `pytest -q` (fake API in `tests/conftest.py`), `ruff check . && ruff format --check .`.
+- Release: bump `manifest.json` version and tag `vX.Y.Z`.
