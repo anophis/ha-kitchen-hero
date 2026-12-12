@@ -1,0 +1,27 @@
+name: Release
+
+# Creates the tag and GitHub release vX.Y.Z when manifest.json's version on main has none yet.
+on:
+  push:
+    branches: [main]
+    paths: [custom_components/kitchen_hero/manifest.json, .github/workflows/release.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create the release if the version is new
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="v$(jq -r .version custom_components/kitchen_hero/manifest.json)"
+          if gh release view "$version" >/dev/null 2>&1; then
+            echo "$version exists"
+          else
+            gh release create "$version" --target "$GITHUB_SHA" --title "$version" --generate-notes
+          fi

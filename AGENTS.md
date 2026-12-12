@@ -9,4 +9,4 @@ repository. The API base URL is entered in the config flow, never hard-coded. Co
   reauth, options.
 - Never log the token, webhook secret or list contents.
 - `pytest -q` (fake API in `tests/conftest.py`), `ruff check . && ruff format --check .`.
-- Release: bump `manifest.json` version and tag `vX.Y.Z`.
+- Release: bump `manifest.json` version; the Release workflow creates tag and release `vX.Y.Z`.
