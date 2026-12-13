@@ -10,4 +10,5 @@ repository. The API base URL is entered in the config flow, never hard-coded. Co
   deleted there; a meal source list is parsed with `meals.split_meal`), `config_flow.py` URL + token, reauth, options.
 - Never log the token, webhook secret or list contents.
 - `pytest -q` (fake API in `tests/conftest.py`), `ruff check . && ruff format --check .`.
-- Release: bump `manifest.json` version; the Release workflow creates tag and release `vX.Y.Z`.
+- Release: bump `manifest.json` version and add a `## vX.Y.Z` section to `CHANGELOG.md` (short, user-facing);
+  the Release workflow creates tag and release `vX.Y.Z` with that section as notes and syncs older notes.

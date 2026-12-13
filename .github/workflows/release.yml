@@ -1,10 +1,11 @@
 name: Release
 
 # Creates the tag and GitHub release vX.Y.Z when manifest.json's version on main has none yet.
+# Release notes are the version's section in CHANGELOG.md; editing the changelog updates existing releases too.
 on:
   push:
     branches: [main]
-    paths: [custom_components/kitchen_hero/manifest.json, .github/workflows/release.yml]
+    paths: [custom_components/kitchen_hero/manifest.json, CHANGELOG.md, .github/workflows/release.yml]
   workflow_dispatch:
 
 permissions:
@@ -15,13 +16,24 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Create the release if the version is new
+      - name: Create the release if the version is new, sync all release notes
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          notes() {  # the lines under "## $1" up to the next "## "
+            awk -v h="## $1" '$0 == h {on=1; next} /^## / {on=0} on' CHANGELOG.md | sed '/./,$!d'
+          }
           version="v$(jq -r .version custom_components/kitchen_hero/manifest.json)"
-          if gh release view "$version" >/dev/null 2>&1; then
-            echo "$version exists"
-          else
-            gh release create "$version" --target "$GITHUB_SHA" --title "$version" --generate-notes
+          if [ -z "$(notes "$version")" ]; then
+            echo "::error::CHANGELOG.md has no section '## $version'"
+            exit 1
           fi
+          if ! gh release view "$version" >/dev/null 2>&1; then
+            gh release create "$version" --target "$GITHUB_SHA" --title "$version" --notes "$(notes "$version")"
+          fi
+          for tag in $(gh release list --limit 100 --json tagName --jq '.[].tagName'); do
+            body="$(notes "$tag")"
+            if [ -n "$body" ]; then
+              gh release edit "$tag" --notes "$body"
+            fi
+          done
