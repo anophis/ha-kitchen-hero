@@ -11,7 +11,7 @@ twice (the API keeps keys for 24 hours).
 from __future__ import annotations
 
 import asyncio
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 import hashlib
 import logging
 from typing import Any
@@ -82,10 +82,13 @@ class TodoBridge:
                 self._schedule(event.data["entity_id"])
 
         self.entry.async_on_unload(async_track_state_change_event(self.hass, self.sources, changed))
+
+        @callback
+        def tick(_now: datetime) -> None:
+            self._schedule_all()
+
         self.entry.async_on_unload(
-            async_track_time_interval(
-                self.hass, lambda _now: self._schedule_all(), BRIDGE_RETRY_INTERVAL, cancel_on_shutdown=True
-            )
+            async_track_time_interval(self.hass, tick, BRIDGE_RETRY_INTERVAL, cancel_on_shutdown=True)
         )
         self._schedule_all()
 
@@ -166,9 +169,10 @@ class TodoBridge:
         target = self.shopping_target()
         if target is None:
             return False
-        await self.coordinator.client.add_item(
+        created = await self.coordinator.client.add_item(
             self.coordinator.household_id, target, text, idempotency_key=self._key(source, uid)
         )
+        self.coordinator.apply_item(target, created)
         return True
 
     async def _plan_meal(self, source: str, uid: str, text: str) -> None:

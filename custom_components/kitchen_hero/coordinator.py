@@ -13,7 +13,7 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.debounce import Debouncer
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
@@ -164,6 +164,17 @@ class KitchenHeroCoordinator(DataUpdateCoordinator[KitchenHeroData]):
         await super().async_shutdown()
 
     # Helpers ---------------------------------------------------------------------------------
+
+    @callback
+    def apply_item(self, list_id: str, item: dict[str, Any] | None, removed: set[str] | None = None) -> None:
+        """Show our own write at once; the change feed (pushed or polled) confirms it shortly after."""
+        if self.data is None:
+            return
+        items = [i for i in self.data.items.get(list_id, []) if i["id"] not in (removed or set())]
+        if item is not None:
+            items = [i for i in items if i["id"] != item["id"]] + [item]
+        self.data.items = {**self.data.items, list_id: items}
+        self.async_update_listeners()
 
     def today(self) -> date:
         """Today in the household's time zone."""

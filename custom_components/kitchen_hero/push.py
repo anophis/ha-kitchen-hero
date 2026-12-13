@@ -60,7 +60,8 @@ async def async_setup_push(hass: HomeAssistant, entry: KitchenHeroConfigEntry) -
         hass.config_entries.async_update_entry(entry, data={**entry.data, CONF_WEBHOOK_ID: webhook_id})
 
     async def handle(hass: HomeAssistant, webhook_id: str, request: web.Request) -> web.Response:
-        body = await request.read()
+        # Pushes through Home Assistant Cloud arrive as a MockRequest, which has text() but no read().
+        body = (await request.text()).encode()
         secret = entry.data.get(CONF_WEBHOOK_SECRET) or ""
         if not verify_signature(
             secret,

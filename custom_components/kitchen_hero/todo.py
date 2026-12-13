@@ -119,13 +119,7 @@ class KitchenHeroTodoList(KitchenHeroEntity, TodoListEntity):
         return [to_todo_item(i) for i in self.coordinator.data.items.get(self._list_id, [])]
 
     def _apply(self, item: dict[str, Any] | None, removed: set[str] | None = None) -> None:
-        """Show our own write at once; the change feed refresh confirms it shortly after."""
-        data = self.coordinator.data
-        items = [i for i in data.items.get(self._list_id, []) if i["id"] not in (removed or set())]
-        if item is not None:
-            items = [i for i in items if i["id"] != item["id"]] + [item]
-        data.items = {**data.items, self._list_id: items}
-        self.coordinator.async_update_listeners()
+        self.coordinator.apply_item(self._list_id, item, removed)
 
     def _raw(self, uid: str) -> dict[str, Any] | None:
         for item in self.coordinator.data.items.get(self._list_id, []):

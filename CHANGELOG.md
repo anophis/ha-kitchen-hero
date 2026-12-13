@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.2.3
+
+- Fix: instant updates via Home Assistant Cloud failed, so changes only showed up with the 15-minute poll.
+- Fix: items taken over from Alexa show up on the Kitchen Hero list at once.
+- Fix: the 5-minute Alexa catch-up crashed.
+
 ## v0.2.2
 
 - Options: fields now say whether they are an Alexa list or a Kitchen Hero list.
