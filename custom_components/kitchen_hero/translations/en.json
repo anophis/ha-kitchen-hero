@@ -37,26 +37,29 @@
         "sections": {
           "shopping": {
             "name": "Shopping list",
-            "description": "What you ask Alexa to put on a list ends up here.",
             "data": {
-              "bridge_shopping_source": "From list",
-              "bridge_shopping_target": "To"
+              "bridge_shopping_source": "Alexa list",
+              "bridge_shopping_target": "Kitchen Hero list"
+            },
+            "data_description": {
+              "bridge_shopping_source": "↓ moves to"
             }
           },
           "meals": {
             "name": "Meal plan",
-            "description": "E.g. “lasagna for tomorrow dinner”. No day: next dinner.",
             "data": {
-              "bridge_meal_source": "From list",
-              "ingredients_list": "Ingredients to"
+              "bridge_meal_source": "Alexa list",
+              "ingredients_list": "Ingredients to Kitchen Hero list"
+            },
+            "data_description": {
+              "bridge_meal_source": "↓ gets planned, e.g. “lasagna for tomorrow dinner”"
             }
           }
         }
       }
     },
     "error": {
-      "same_source": "Please choose two different lists.",
-      "own_list": "A list of this household cannot be a source."
+      "same_source": "Please choose two different Alexa lists."
     }
   },
   "entity": {

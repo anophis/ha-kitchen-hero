@@ -179,10 +179,23 @@ async def test_options_ingredients_list(hass: HomeAssistant, fake_api, config_en
 
 async def test_options_bridge(hass: HomeAssistant, fake_api, config_entry) -> None:
     await setup(hass, config_entry)
-    hass.states.async_set("todo.alexa_shopping", "0")
-    hass.states.async_set("todo.alexa_meals", "0")
+    registry = er.async_get(hass)
+    registry.async_get_or_create("todo", "alexa_devices", "shop", suggested_object_id="alexa_shopping")
+    registry.async_get_or_create(
+        "todo", "alexa_devices", "meals", suggested_object_id="alexa_meals", original_name="Essensplan"
+    )
+    hass.states.async_set("todo.alexa_shopping", "0", {"friendly_name": "Shopping list"})
+    fake_api.lists_["L3"] = {"id": "L3", "name": "Neu"}  # created after setup: offered at once
+    fake_api.items_["L3"] = []
 
     result = await hass.config_entries.options.async_init(config_entry.entry_id)
+    shopping_schema = result["data_schema"].schema["shopping"].schema.schema
+    [source_key] = [k for k in shopping_schema if k == "bridge_shopping_source"]
+    labels = {o["value"]: o["label"] for o in shopping_schema[source_key].config["options"]}
+    assert labels == {"none": "—", "todo.alexa_meals": "Essensplan", "todo.alexa_shopping": "Shopping list"}
+    [target_key] = [k for k in shopping_schema if k == "bridge_shopping_target"]
+    assert "L3" in [o["value"] for o in shopping_schema[target_key].config["options"]]
+    assert not [e for e in labels if e.startswith("todo.einkauf")]  # own lists are no source
     result = await hass.config_entries.options.async_configure(
         result["flow_id"],
         {
@@ -199,6 +212,7 @@ async def test_options_bridge(hass: HomeAssistant, fake_api, config_entry) -> No
         },
     )
     await hass.async_block_till_done()
+    assert result["type"] == "create_entry"
     assert config_entry.options == {
         "ingredients_list": None,
         "bridge_shopping_target": "L2",

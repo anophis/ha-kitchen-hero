@@ -14,11 +14,9 @@ from homeassistant.config_entries import (
 from homeassistant.const import CONF_TOKEN
 from homeassistant.core import callback
 from homeassistant.data_entry_flow import section
-from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import (
-    EntitySelector,
-    EntitySelectorConfig,
     SelectOptionDict,
     SelectSelector,
     SelectSelectorConfig,
@@ -47,6 +45,8 @@ REQUIRED_SCOPES = {"household:read", "lists:read", "lists:write", "mealplan:read
 NO_LIST = "none"
 SECTION_SHOPPING = "shopping"
 SECTION_MEALS = "meals"
+# Lists offered as sources: the to-do lists of the Alexa Devices integration.
+ALEXA_PLATFORM = "alexa_devices"
 
 TOKEN_SCHEMA = vol.Schema({vol.Required(CONF_TOKEN): TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))})
 USER_SCHEMA = vol.Schema(
@@ -150,27 +150,28 @@ class KitchenHeroConfigFlow(ConfigFlow, domain=DOMAIN):
 
 
 class KitchenHeroOptionsFlow(OptionsFlowWithReload):
-    """Two groups: shopping (Alexa list -> household list) and meals (Alexa list, ingredients list)."""
+    """Shopping: Alexa list -> Kitchen Hero list. Meals: Alexa list, and the list for a recipe's ingredients."""
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         coordinator = self.config_entry.runtime_data
-        lists = coordinator.data.lists if coordinator.data else {}
-        own = self._own_entities()
+        try:  # fresh, so a list created a moment ago is offered
+            lists = {lst["id"]: lst for lst in await coordinator.client.lists(coordinator.household_id)}
+        except KitchenHeroError:
+            lists = dict(coordinator.data.lists) if coordinator.data else {}
+        options = self.config_entry.options
+        sources = self._source_lists(options)
         errors: dict[str, str] = {}
         if user_input is not None:
             shopping_in = user_input.get(SECTION_SHOPPING, {})
             meals_in = user_input.get(SECTION_MEALS, {})
-            shopping = shopping_in.get(CONF_BRIDGE_SHOPPING_SOURCE)
-            meal = meals_in.get(CONF_BRIDGE_MEAL_SOURCE)
+            shopping = _value(shopping_in.get(CONF_BRIDGE_SHOPPING_SOURCE))
+            meal = _value(meals_in.get(CONF_BRIDGE_MEAL_SOURCE))
             if shopping and meal and shopping == meal:
                 errors["base"] = "same_source"
-            elif shopping in own or meal in own:
-                errors["base"] = "own_list"
             else:
-                ingredients = meals_in.get(CONF_INGREDIENTS_LIST, NO_LIST)
                 data: dict[str, Any] = {
-                    CONF_INGREDIENTS_LIST: None if ingredients == NO_LIST else ingredients,
-                    CONF_BRIDGE_SHOPPING_TARGET: shopping_in.get(CONF_BRIDGE_SHOPPING_TARGET),
+                    CONF_INGREDIENTS_LIST: _value(meals_in.get(CONF_INGREDIENTS_LIST)),
+                    CONF_BRIDGE_SHOPPING_TARGET: _value(shopping_in.get(CONF_BRIDGE_SHOPPING_TARGET)),
                 }
                 if shopping:
                     data[CONF_BRIDGE_SHOPPING_SOURCE] = shopping
@@ -178,51 +179,76 @@ class KitchenHeroOptionsFlow(OptionsFlowWithReload):
                     data[CONF_BRIDGE_MEAL_SOURCE] = meal
                 return self.async_create_entry(data=data)
 
-        list_options = [
-            SelectOptionDict(value=list_id, label=lst.get("name") or list_id) for list_id, lst in lists.items()
-        ]
-        target_select = SelectSelector(SelectSelectorConfig(options=list_options, mode=SelectSelectorMode.DROPDOWN))
-        ingredients_select = SelectSelector(
-            SelectSelectorConfig(
-                options=[SelectOptionDict(value=NO_LIST, label="—"), *list_options], mode=SelectSelectorMode.DROPDOWN
-            )
-        )
-        todo_select = EntitySelector(EntitySelectorConfig(domain="todo", exclude_entities=own))
-        options = self.config_entry.options
+        off = SelectOptionDict(value=NO_LIST, label="—")
+        kh_options = [SelectOptionDict(value=i, label=lst.get("name") or i) for i, lst in lists.items()]
+        source_select = _dropdown([off, *[SelectOptionDict(value=e, label=n) for e, n in sources.items()]])
         target = options.get(CONF_BRIDGE_SHOPPING_TARGET)
         if target not in lists:
-            target = next(iter(lists), None)
+            target = next(iter(lists), NO_LIST)
+        ingredients = options.get(CONF_INGREDIENTS_LIST)
         schema = vol.Schema(
             {
                 vol.Required(SECTION_SHOPPING): section(
                     vol.Schema(
                         {
-                            vol.Optional(CONF_BRIDGE_SHOPPING_SOURCE): todo_select,
-                            vol.Required(CONF_BRIDGE_SHOPPING_TARGET, default=target): target_select,
+                            vol.Required(
+                                CONF_BRIDGE_SHOPPING_SOURCE,
+                                default=_in(options.get(CONF_BRIDGE_SHOPPING_SOURCE), sources),
+                            ): source_select,
+                            vol.Required(CONF_BRIDGE_SHOPPING_TARGET, default=target): _dropdown(kh_options),
                         }
                     )
                 ),
                 vol.Required(SECTION_MEALS): section(
                     vol.Schema(
                         {
-                            vol.Optional(CONF_BRIDGE_MEAL_SOURCE): todo_select,
                             vol.Required(
-                                CONF_INGREDIENTS_LIST, default=options.get(CONF_INGREDIENTS_LIST) or NO_LIST
-                            ): ingredients_select,
+                                CONF_BRIDGE_MEAL_SOURCE, default=_in(options.get(CONF_BRIDGE_MEAL_SOURCE), sources)
+                            ): source_select,
+                            vol.Required(CONF_INGREDIENTS_LIST, default=_in(ingredients, lists)): _dropdown(
+                                [off, *kh_options]
+                            ),
                         }
                     )
                 ),
             }
         )
-        schema = self.add_suggested_values_to_schema(
-            schema,
-            {
-                SECTION_SHOPPING: {CONF_BRIDGE_SHOPPING_SOURCE: options.get(CONF_BRIDGE_SHOPPING_SOURCE)},
-                SECTION_MEALS: {CONF_BRIDGE_MEAL_SOURCE: options.get(CONF_BRIDGE_MEAL_SOURCE)},
-            },
-        )
         return self.async_show_form(step_id="init", data_schema=schema, errors=errors)
 
-    def _own_entities(self) -> list[str]:
+    def _source_lists(self, options: Mapping[str, Any]) -> dict[str, str]:
+        """Alexa's lists by entity id, named as in the Alexa app; a source chosen earlier stays selectable."""
         registry = er.async_get(self.hass)
-        return [e.entity_id for e in er.async_entries_for_config_entry(registry, self.config_entry.entry_id)]
+        devices = dr.async_get(self.hass)
+        found: dict[str, str] = {}
+        for entry in registry.entities.values():
+            if entry.domain != "todo" or entry.platform != ALEXA_PLATFORM or entry.disabled_by:
+                continue
+            found[entry.entity_id] = self._list_name(entry, devices)
+        for key in (CONF_BRIDGE_SHOPPING_SOURCE, CONF_BRIDGE_MEAL_SOURCE):
+            if (entity_id := options.get(key)) and entity_id not in found:
+                state = self.hass.states.get(entity_id)
+                found[entity_id] = state.name if state else entity_id
+        return dict(sorted(found.items(), key=lambda kv: kv[1].lower()))
+
+    def _list_name(self, entry: er.RegistryEntry, devices: dr.DeviceRegistry) -> str:
+        if entry.name or entry.original_name:
+            return str(entry.name or entry.original_name)
+        state = self.hass.states.get(entry.entity_id)
+        name = state.name if state else entry.entity_id
+        device = devices.async_get(entry.device_id) if entry.device_id else None
+        prefix = (device.name_by_user or device.name or "") if device else ""
+        if prefix and name.startswith(prefix):
+            name = name[len(prefix) :].strip() or name
+        return name
+
+
+def _dropdown(options: list[SelectOptionDict]) -> SelectSelector:
+    return SelectSelector(SelectSelectorConfig(options=options, mode=SelectSelectorMode.DROPDOWN))
+
+
+def _value(value: str | None) -> str | None:
+    return None if not value or value == NO_LIST else value
+
+
+def _in(value: str | None, allowed: Mapping[str, Any]) -> str:
+    return value if value in allowed else NO_LIST

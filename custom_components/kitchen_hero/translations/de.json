@@ -37,26 +37,29 @@
         "sections": {
           "shopping": {
             "name": "Einkaufsliste",
-            "description": "Was du Alexa auf eine Liste setzen lässt, landet hier.",
             "data": {
-              "bridge_shopping_source": "Von Liste",
-              "bridge_shopping_target": "Nach"
+              "bridge_shopping_source": "Alexa-Liste",
+              "bridge_shopping_target": "Kitchen-Hero-Liste"
+            },
+            "data_description": {
+              "bridge_shopping_source": "↓ wird übernommen nach"
             }
           },
           "meals": {
             "name": "Essensplan",
-            "description": "Z. B. „Lasagne für morgen Abend“. Ohne Tag: nächstes Abendessen.",
             "data": {
-              "bridge_meal_source": "Von Liste",
-              "ingredients_list": "Zutaten auf"
+              "bridge_meal_source": "Alexa-Liste",
+              "ingredients_list": "Zutaten auf Kitchen-Hero-Liste"
+            },
+            "data_description": {
+              "bridge_meal_source": "↓ wird eingeplant, z. B. „Lasagne für morgen Abend“"
             }
           }
         }
       }
     },
     "error": {
-      "same_source": "Bitte zwei verschiedene Listen wählen.",
-      "own_list": "Eine Liste dieses Haushalts kann keine Quelle sein."
+      "same_source": "Bitte zwei verschiedene Alexa-Listen wählen."
     }
   },
   "entity": {
