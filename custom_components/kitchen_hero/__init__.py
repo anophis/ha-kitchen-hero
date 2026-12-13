@@ -18,6 +18,7 @@ from homeassistant.helpers.typing import ConfigType
 import voluptuous as vol
 
 from .api import KitchenHeroClient, KitchenHeroError
+from .bridge import TodoBridge
 from .const import (
     ATTR_ADD_INGREDIENTS_TO,
     ATTR_CONFIG_ENTRY_ID,
@@ -111,6 +112,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: KitchenHeroConfigEntry) 
     await async_setup_push(hass, entry)
     for unregister in async_register_voice(hass, coordinator):
         entry.async_on_unload(unregister)
+    TodoBridge(hass, entry, coordinator).async_start()
     return True
 
 

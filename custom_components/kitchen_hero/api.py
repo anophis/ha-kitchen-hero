@@ -69,11 +69,12 @@ class KitchenHeroClient:
         *,
         json: Any = None,
         params: dict[str, str] | None = None,
-        idempotent: bool = False,
+        idempotent: bool | str = False,
     ) -> Any:
         headers = {"Authorization": f"Bearer {self._token}", "Accept": "application/json"}
         if idempotent:
-            headers["Idempotency-Key"] = str(uuid.uuid4())
+            # A caller-chosen key makes retries of the same logical request safe across restarts.
+            headers["Idempotency-Key"] = idempotent if isinstance(idempotent, str) else str(uuid.uuid4())
         try:
             async with self._session.request(
                 method, f"{self._base}{path}", headers=headers, json=json, params=params, timeout=REQUEST_TIMEOUT
@@ -128,10 +129,10 @@ class KitchenHeroClient:
     async def items(self, hid: str, list_id: str) -> list[dict[str, Any]]:
         return (await self._request("GET", f"{self._h(hid)}/lists/{list_id}/items"))["items"]
 
-    async def add_item(self, hid: str, list_id: str, text: str) -> dict[str, Any]:
+    async def add_item(self, hid: str, list_id: str, text: str, idempotency_key: str | None = None) -> dict[str, Any]:
         """Add one item; the server parses quantity, unit and category from the text."""
         data = await self._request(
-            "POST", f"{self._h(hid)}/lists/{list_id}/items", json={"text": text}, idempotent=True
+            "POST", f"{self._h(hid)}/lists/{list_id}/items", json={"text": text}, idempotent=idempotency_key or True
         )
         return data["item"]
 
@@ -151,13 +152,19 @@ class KitchenHeroClient:
         return data["entries"]
 
     async def plan_meal(
-        self, hid: str, date: str, slot: str, query: str, add_ingredients_to: str | None = None
+        self,
+        hid: str,
+        date: str,
+        slot: str,
+        query: str,
+        add_ingredients_to: str | None = None,
+        idempotency_key: str | None = None,
     ) -> dict[str, Any]:
         """Plan a meal; the query is matched against recipe titles, else stored as free text."""
         body: dict[str, Any] = {"date": date, "slot": slot, "query": query}
         if add_ingredients_to:
             body["addIngredientsTo"] = add_ingredients_to
-        return await self._request("POST", f"{self._h(hid)}/meal-plan", json=body, idempotent=True)
+        return await self._request("POST", f"{self._h(hid)}/meal-plan", json=body, idempotent=idempotency_key or True)
 
     async def delete_meal(self, hid: str, entry_id: str) -> None:
         try:

@@ -5,8 +5,9 @@ repository. The API base URL is entered in the config flow, never hard-coded. Co
 
 - `api.py` REST client (v1), `coordinator.py` polling (15 min) + change-feed refresh, `todo.py` one to-do entity
   per list (no device, so Assist matches the list name), `calendar.py` meal plan, `meals.py` day/slot parsing,
-  `voice.py` sentence triggers, `push.py` signed webhook via Home Assistant Cloud, `config_flow.py` URL + token,
-  reauth, options.
+  `voice.py` sentence triggers, `push.py` signed webhook via Home Assistant Cloud, `bridge.py` optional inbox
+  bridge (open items of another to-do list, e.g. Alexa's, are copied with an idempotency key from their uid and then
+  deleted there; a meal source list is parsed with `meals.split_meal`), `config_flow.py` URL + token, reauth, options.
 - Never log the token, webhook secret or list contents.
 - `pytest -q` (fake API in `tests/conftest.py`), `ruff check . && ruff format --check .`.
 - Release: bump `manifest.json` version; the Release workflow creates tag and release `vX.Y.Z`.

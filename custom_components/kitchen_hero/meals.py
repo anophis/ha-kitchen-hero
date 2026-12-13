@@ -106,6 +106,40 @@ def parse_when(text: str, today: date) -> tuple[date | None, str | None]:
     return day, slot
 
 
+def _normalize(raw: str) -> str:
+    """Lower-case a spoken word; keep the dots of a date ("24.12."), drop a sentence's final dot."""
+    raw = raw.lower().strip(",!?")
+    return raw if re.fullmatch(r"\d{1,2}\.\d{1,2}\.(\d{4})?", raw) else raw.strip(".")
+
+
+def _is_when_word(word: str, today: date) -> bool:
+    return (
+        word in _FILLER
+        or word in _RELATIVE
+        or word in _WEEKDAYS
+        or word in _SLOT_WORDS
+        or word in ("morgen", "tonight")
+        or _parse_date(word, today) is not None
+    )
+
+
+def split_meal(text: str, today: date) -> tuple[str, date | None, str | None]:
+    """Split "Lasagne für morgen Abend" into the meal and the day/slot words at its end.
+
+    The meal keeps its own words even when they look like time words in the middle ("Pizza am Stiel").
+    """
+    words = text.strip().rstrip("!?").split()
+    cut = len(words)
+    while cut > 1 and _is_when_word(_normalize(words[cut - 1]), today):
+        cut -= 1
+    # Filler before the time phrase ("für", "am") was cut with it.
+    meal = " ".join(words[:cut]).strip(" ,.")
+    day, slot = parse_when(" ".join(words[cut:]), today)
+    if meal and meal[0].islower():
+        meal = meal[0].upper() + meal[1:]
+    return meal, day, slot
+
+
 def _parse_date(word: str, today: date) -> date | None:
     """ISO dates and German "13.12." / "13.12.2026"."""
     try:

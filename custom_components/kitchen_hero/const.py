@@ -15,6 +15,13 @@ CONF_REMOTE_WEBHOOK_ID: Final = "remote_webhook_id"
 CONF_REMOTE_WEBHOOK_URL: Final = "remote_webhook_url"
 CONF_WEBHOOK_SECRET: Final = "webhook_secret"
 CONF_INGREDIENTS_LIST: Final = "ingredients_list"
+# Bridge: another to-do list (e.g. Alexa's shopping list) whose new items move into a household list.
+CONF_BRIDGE_SHOPPING_SOURCE: Final = "bridge_shopping_source"
+CONF_BRIDGE_SHOPPING_TARGET: Final = "bridge_shopping_target"
+# Bridge: a to-do list whose items ("Lasagne für morgen Abend") are planned as meals.
+CONF_BRIDGE_MEAL_SOURCE: Final = "bridge_meal_source"
+# Catch-up for missed state changes (e.g. after a restart or an API outage).
+BRIDGE_RETRY_INTERVAL: Final = timedelta(minutes=5)
 
 # Fallback when no push channel exists, or a push got lost.
 POLL_INTERVAL: Final = timedelta(minutes=15)

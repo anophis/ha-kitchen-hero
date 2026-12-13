@@ -35,12 +35,23 @@
       "init": {
         "title": "Kitchen Hero",
         "data": {
-          "ingredients_list": "Put a planned recipe's ingredients on this list"
+          "ingredients_list": "Put a planned recipe's ingredients on this list",
+          "bridge_shopping_source": "Take shopping items from",
+          "bridge_shopping_target": "Put shopping items on this list",
+          "bridge_meal_source": "Take meals from"
         },
         "data_description": {
-          "ingredients_list": "Applies to voice planning, the calendar and the plan_meal action."
-        }
+          "ingredients_list": "Applies to voice planning, the calendar and the plan_meal action.",
+          "bridge_shopping_source": "New items of this list move to the list below.",
+          "bridge_shopping_target": "— means the household's first list.",
+          "bridge_meal_source": "Items like “lasagna for tomorrow dinner” are planned. Without a day: the next dinner."
+        },
+        "description": "Optional: take over items of other to-do lists, e.g. Alexa's shopping list. Items are deleted there once taken over."
       }
+    },
+    "error": {
+      "same_source": "Shopping and meals need two different lists.",
+      "own_list": "A list of this household cannot be a source."
     }
   },
   "entity": {

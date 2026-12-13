@@ -171,8 +171,42 @@ async def test_options_ingredients_list(hass: HomeAssistant, fake_api, config_en
     result = await hass.config_entries.options.async_init(config_entry.entry_id)
     result = await hass.config_entries.options.async_configure(result["flow_id"], {"ingredients_list": "L2"})
     await hass.async_block_till_done()
-    assert config_entry.options == {"ingredients_list": "L2"}
+    assert config_entry.options == {"ingredients_list": "L2", "bridge_shopping_target": None}
     assert config_entry.runtime_data.ingredients_list() == "L2"
+
+
+async def test_options_bridge(hass: HomeAssistant, fake_api, config_entry) -> None:
+    await setup(hass, config_entry)
+    hass.states.async_set("todo.alexa_shopping", "0")
+    hass.states.async_set("todo.alexa_meals", "0")
+
+    result = await hass.config_entries.options.async_init(config_entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        {
+            "ingredients_list": "none",
+            "bridge_shopping_source": "todo.alexa_shopping",
+            "bridge_shopping_target": "L2",
+            "bridge_meal_source": "todo.alexa_shopping",
+        },
+    )
+    assert result["errors"] == {"base": "same_source"}
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        {
+            "ingredients_list": "none",
+            "bridge_shopping_source": "todo.alexa_shopping",
+            "bridge_shopping_target": "L2",
+            "bridge_meal_source": "todo.alexa_meals",
+        },
+    )
+    await hass.async_block_till_done()
+    assert config_entry.options == {
+        "ingredients_list": None,
+        "bridge_shopping_target": "L2",
+        "bridge_shopping_source": "todo.alexa_shopping",
+        "bridge_meal_source": "todo.alexa_meals",
+    }
 
 
 async def test_unload(hass: HomeAssistant, fake_api, config_entry) -> None:

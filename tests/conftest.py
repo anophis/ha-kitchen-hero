@@ -54,6 +54,7 @@ class FakeApi:
     """In-memory stand-in for KitchenHeroClient."""
 
     def __init__(self) -> None:
+        self.idem: dict[str, Any] = {}
         today = date.today()
         self.household_ = {
             "id": HID,
@@ -115,11 +116,15 @@ class FakeApi:
     async def items(self, hid, list_id):
         return copy.deepcopy(self.items_[list_id])
 
-    async def add_item(self, hid, list_id, text):
+    async def add_item(self, hid, list_id, text, idempotency_key=None):
+        if idempotency_key in self.idem:
+            return copy.deepcopy(self.idem[idempotency_key])
         self.calls.append(("add_item", (list_id, text)))
         new = item(self._id("N"), text)
         self.items_[list_id].append(new)
         self._log("item", "upsert", new["id"], list_id)
+        if idempotency_key:
+            self.idem[idempotency_key] = copy.deepcopy(new)
         return copy.deepcopy(new)
 
     async def update_item(self, hid, list_id, item_id, changes):
@@ -139,7 +144,7 @@ class FakeApi:
     async def meal_plan(self, hid, start, end):
         return [copy.deepcopy(m) for m in self.meals if start <= m["date"] <= end]
 
-    async def plan_meal(self, hid, day, slot, query, add_ingredients_to=None):
+    async def plan_meal(self, hid, day, slot, query, add_ingredients_to=None, idempotency_key=None):
         self.calls.append(("plan_meal", (day, slot, query, add_ingredients_to)))
         entry = {
             "id": self._id("M"),

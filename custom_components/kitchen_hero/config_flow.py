@@ -13,8 +13,11 @@ from homeassistant.config_entries import (
 )
 from homeassistant.const import CONF_TOKEN
 from homeassistant.core import callback
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import (
+    EntitySelector,
+    EntitySelectorConfig,
     SelectOptionDict,
     SelectSelector,
     SelectSelectorConfig,
@@ -28,6 +31,9 @@ import voluptuous as vol
 from .api import KitchenHeroAuthError, KitchenHeroClient, KitchenHeroError, Me
 from .const import (
     CONF_BASE_URL,
+    CONF_BRIDGE_MEAL_SOURCE,
+    CONF_BRIDGE_SHOPPING_SOURCE,
+    CONF_BRIDGE_SHOPPING_TARGET,
     CONF_HOUSEHOLD_ID,
     CONF_INGREDIENTS_LIST,
     CONF_USER_ID,
@@ -141,25 +147,58 @@ class KitchenHeroConfigFlow(ConfigFlow, domain=DOMAIN):
 
 
 class KitchenHeroOptionsFlow(OptionsFlowWithReload):
-    """Pick the list for planned recipes' ingredients."""
+    """Ingredients list, and the optional bridge from other to-do lists (e.g. Alexa's)."""
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        if user_input is not None:
-            value = user_input.get(CONF_INGREDIENTS_LIST, NO_LIST)
-            return self.async_create_entry(data={CONF_INGREDIENTS_LIST: None if value == NO_LIST else value})
         coordinator = self.config_entry.runtime_data
-        options = [SelectOptionDict(value=NO_LIST, label="—")] + [
-            SelectOptionDict(value=list_id, label=lst.get("name") or list_id)
-            for list_id, lst in (coordinator.data.lists if coordinator.data else {}).items()
-        ]
-        current = self.config_entry.options.get(CONF_INGREDIENTS_LIST) or NO_LIST
-        return self.async_show_form(
-            step_id="init",
-            data_schema=vol.Schema(
-                {
-                    vol.Required(CONF_INGREDIENTS_LIST, default=current): SelectSelector(
-                        SelectSelectorConfig(options=options, mode=SelectSelectorMode.DROPDOWN)
-                    )
+        lists = coordinator.data.lists if coordinator.data else {}
+        own = self._own_entities()
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            shopping = user_input.get(CONF_BRIDGE_SHOPPING_SOURCE)
+            meal = user_input.get(CONF_BRIDGE_MEAL_SOURCE)
+            if shopping and meal and shopping == meal:
+                errors["base"] = "same_source"
+            elif shopping in own or meal in own:
+                errors["base"] = "own_list"
+            else:
+                ingredients = user_input.get(CONF_INGREDIENTS_LIST, NO_LIST)
+                target = user_input.get(CONF_BRIDGE_SHOPPING_TARGET, NO_LIST)
+                data: dict[str, Any] = {
+                    CONF_INGREDIENTS_LIST: None if ingredients == NO_LIST else ingredients,
+                    CONF_BRIDGE_SHOPPING_TARGET: None if target == NO_LIST else target,
                 }
-            ),
+                if shopping:
+                    data[CONF_BRIDGE_SHOPPING_SOURCE] = shopping
+                if meal:
+                    data[CONF_BRIDGE_MEAL_SOURCE] = meal
+                return self.async_create_entry(data=data)
+
+        list_options = [SelectOptionDict(value=NO_LIST, label="—")] + [
+            SelectOptionDict(value=list_id, label=lst.get("name") or list_id) for list_id, lst in lists.items()
+        ]
+        dropdown = SelectSelector(SelectSelectorConfig(options=list_options, mode=SelectSelectorMode.DROPDOWN))
+        todo_select = EntitySelector(EntitySelectorConfig(domain="todo", exclude_entities=own))
+        current = {**self.config_entry.options, **(user_input or {})}
+        schema = vol.Schema(
+            {
+                vol.Required(CONF_INGREDIENTS_LIST, default=current.get(CONF_INGREDIENTS_LIST) or NO_LIST): dropdown,
+                vol.Optional(CONF_BRIDGE_SHOPPING_SOURCE): todo_select,
+                vol.Required(
+                    CONF_BRIDGE_SHOPPING_TARGET, default=current.get(CONF_BRIDGE_SHOPPING_TARGET) or NO_LIST
+                ): dropdown,
+                vol.Optional(CONF_BRIDGE_MEAL_SOURCE): todo_select,
+            }
         )
+        schema = self.add_suggested_values_to_schema(
+            schema,
+            {
+                CONF_BRIDGE_SHOPPING_SOURCE: current.get(CONF_BRIDGE_SHOPPING_SOURCE),
+                CONF_BRIDGE_MEAL_SOURCE: current.get(CONF_BRIDGE_MEAL_SOURCE),
+            },
+        )
+        return self.async_show_form(step_id="init", data_schema=schema, errors=errors)
+
+    def _own_entities(self) -> list[str]:
+        registry = er.async_get(self.hass)
+        return [e.entity_id for e in er.async_entries_for_config_entry(registry, self.config_entry.entry_id)]
