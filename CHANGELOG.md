@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.2.4
+
+- Items from Alexa start with capital letters ("milch" becomes "Milch"); spoken amounts like "zwei Liter" are
+  recognized by the server.
+
 ## v0.2.3
 
 - Fix: instant updates via Home Assistant Cloud failed, so changes only showed up with the 15-minute poll.

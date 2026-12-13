@@ -18,7 +18,7 @@ from pytest_homeassistant_custom_component.common import (
     mock_platform,
 )
 
-from custom_components.kitchen_hero.bridge import default_meal_time
+from custom_components.kitchen_hero.bridge import capitalize_words, default_meal_time
 from custom_components.kitchen_hero.const import (
     CONF_BRIDGE_MEAL_SOURCE,
     CONF_BRIDGE_SHOPPING_SOURCE,
@@ -40,6 +40,11 @@ def test_split_meal() -> None:
     assert split_meal("Gans am 24.12.", TODAY) == ("Gans", date(2026, 12, 24), None)
     assert split_meal("Chili", TODAY) == ("Chili", None, None)
     assert split_meal("Rührei morgen früh", TODAY) == ("Rührei", TODAY + timedelta(days=1), "breakfast")
+
+
+def test_capitalize_words() -> None:
+    assert capitalize_words("zwei liter milch") == "Zwei Liter Milch"
+    assert capitalize_words("Persil 4in1  bio") == "Persil 4in1 Bio"
 
 
 def test_default_meal_time() -> None:
@@ -134,7 +139,7 @@ async def test_bridge_moves_items(hass: HomeAssistant, fake_api, config_entry, i
     assert ("add_item", ("L2", "Butter")) in fake_api.calls
     assert await _open(hass, shopping) == []
 
-    await _add(hass, shopping, "2 Liter Milch")
+    await _add(hass, shopping, "2 liter milch")
     await hass.async_block_till_done()
     assert ("add_item", ("L2", "2 Liter Milch")) in fake_api.calls
     assert await _open(hass, shopping) == []

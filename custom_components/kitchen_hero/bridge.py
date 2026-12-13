@@ -36,6 +36,14 @@ from .meals import split_meal
 _LOGGER = logging.getLogger(__name__)
 
 
+def capitalize_words(text: str) -> str:
+    """Alexa writes everything in lower case; German nouns start upper case ("zwei liter milch" -> "Zwei Liter Milch").
+
+    The API matches number words and units case-insensitively, so the amount is still recognized.
+    """
+    return " ".join(w[:1].upper() + w[1:] if w[:1].islower() else w for w in text.split())
+
+
 def default_meal_time(today: date, hour: int, day: date | None, slot: str | None) -> tuple[date, str]:
     """Fill a missing day or slot: dinner, today if it has not started yet, else tomorrow."""
     slot = slot or "dinner"
@@ -170,7 +178,7 @@ class TodoBridge:
         if target is None:
             return False
         created = await self.coordinator.client.add_item(
-            self.coordinator.household_id, target, text, idempotency_key=self._key(source, uid)
+            self.coordinator.household_id, target, capitalize_words(text), idempotency_key=self._key(source, uid)
         )
         self.coordinator.apply_item(target, created)
         return True
