@@ -169,9 +169,11 @@ async def test_plan_meal_action(hass: HomeAssistant, fake_api, config_entry) -> 
 async def test_options_ingredients_list(hass: HomeAssistant, fake_api, config_entry) -> None:
     await setup(hass, config_entry)
     result = await hass.config_entries.options.async_init(config_entry.entry_id)
-    result = await hass.config_entries.options.async_configure(result["flow_id"], {"ingredients_list": "L2"})
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"shopping": {"bridge_shopping_target": "L1"}, "meals": {"ingredients_list": "L2"}}
+    )
     await hass.async_block_till_done()
-    assert config_entry.options == {"ingredients_list": "L2", "bridge_shopping_target": None}
+    assert config_entry.options == {"ingredients_list": "L2", "bridge_shopping_target": "L1"}
     assert config_entry.runtime_data.ingredients_list() == "L2"
 
 
@@ -184,20 +186,16 @@ async def test_options_bridge(hass: HomeAssistant, fake_api, config_entry) -> No
     result = await hass.config_entries.options.async_configure(
         result["flow_id"],
         {
-            "ingredients_list": "none",
-            "bridge_shopping_source": "todo.alexa_shopping",
-            "bridge_shopping_target": "L2",
-            "bridge_meal_source": "todo.alexa_shopping",
+            "shopping": {"bridge_shopping_source": "todo.alexa_shopping", "bridge_shopping_target": "L2"},
+            "meals": {"bridge_meal_source": "todo.alexa_shopping", "ingredients_list": "none"},
         },
     )
     assert result["errors"] == {"base": "same_source"}
     result = await hass.config_entries.options.async_configure(
         result["flow_id"],
         {
-            "ingredients_list": "none",
-            "bridge_shopping_source": "todo.alexa_shopping",
-            "bridge_shopping_target": "L2",
-            "bridge_meal_source": "todo.alexa_meals",
+            "shopping": {"bridge_shopping_source": "todo.alexa_shopping", "bridge_shopping_target": "L2"},
+            "meals": {"bridge_meal_source": "todo.alexa_meals", "ingredients_list": "none"},
         },
     )
     await hass.async_block_till_done()

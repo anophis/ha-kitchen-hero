@@ -13,6 +13,7 @@ from homeassistant.config_entries import (
 )
 from homeassistant.const import CONF_TOKEN
 from homeassistant.core import callback
+from homeassistant.data_entry_flow import section
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import (
@@ -44,6 +45,8 @@ _LOGGER = logging.getLogger(__name__)
 
 REQUIRED_SCOPES = {"household:read", "lists:read", "lists:write", "mealplan:read"}
 NO_LIST = "none"
+SECTION_SHOPPING = "shopping"
+SECTION_MEALS = "meals"
 
 TOKEN_SCHEMA = vol.Schema({vol.Required(CONF_TOKEN): TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))})
 USER_SCHEMA = vol.Schema(
@@ -147,7 +150,7 @@ class KitchenHeroConfigFlow(ConfigFlow, domain=DOMAIN):
 
 
 class KitchenHeroOptionsFlow(OptionsFlowWithReload):
-    """Ingredients list, and the optional bridge from other to-do lists (e.g. Alexa's)."""
+    """Two groups: shopping (Alexa list -> household list) and meals (Alexa list, ingredients list)."""
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         coordinator = self.config_entry.runtime_data
@@ -155,18 +158,19 @@ class KitchenHeroOptionsFlow(OptionsFlowWithReload):
         own = self._own_entities()
         errors: dict[str, str] = {}
         if user_input is not None:
-            shopping = user_input.get(CONF_BRIDGE_SHOPPING_SOURCE)
-            meal = user_input.get(CONF_BRIDGE_MEAL_SOURCE)
+            shopping_in = user_input.get(SECTION_SHOPPING, {})
+            meals_in = user_input.get(SECTION_MEALS, {})
+            shopping = shopping_in.get(CONF_BRIDGE_SHOPPING_SOURCE)
+            meal = meals_in.get(CONF_BRIDGE_MEAL_SOURCE)
             if shopping and meal and shopping == meal:
                 errors["base"] = "same_source"
             elif shopping in own or meal in own:
                 errors["base"] = "own_list"
             else:
-                ingredients = user_input.get(CONF_INGREDIENTS_LIST, NO_LIST)
-                target = user_input.get(CONF_BRIDGE_SHOPPING_TARGET, NO_LIST)
+                ingredients = meals_in.get(CONF_INGREDIENTS_LIST, NO_LIST)
                 data: dict[str, Any] = {
                     CONF_INGREDIENTS_LIST: None if ingredients == NO_LIST else ingredients,
-                    CONF_BRIDGE_SHOPPING_TARGET: None if target == NO_LIST else target,
+                    CONF_BRIDGE_SHOPPING_TARGET: shopping_in.get(CONF_BRIDGE_SHOPPING_TARGET),
                 }
                 if shopping:
                     data[CONF_BRIDGE_SHOPPING_SOURCE] = shopping
@@ -174,27 +178,47 @@ class KitchenHeroOptionsFlow(OptionsFlowWithReload):
                     data[CONF_BRIDGE_MEAL_SOURCE] = meal
                 return self.async_create_entry(data=data)
 
-        list_options = [SelectOptionDict(value=NO_LIST, label="—")] + [
+        list_options = [
             SelectOptionDict(value=list_id, label=lst.get("name") or list_id) for list_id, lst in lists.items()
         ]
-        dropdown = SelectSelector(SelectSelectorConfig(options=list_options, mode=SelectSelectorMode.DROPDOWN))
+        target_select = SelectSelector(SelectSelectorConfig(options=list_options, mode=SelectSelectorMode.DROPDOWN))
+        ingredients_select = SelectSelector(
+            SelectSelectorConfig(
+                options=[SelectOptionDict(value=NO_LIST, label="—"), *list_options], mode=SelectSelectorMode.DROPDOWN
+            )
+        )
         todo_select = EntitySelector(EntitySelectorConfig(domain="todo", exclude_entities=own))
-        current = {**self.config_entry.options, **(user_input or {})}
+        options = self.config_entry.options
+        target = options.get(CONF_BRIDGE_SHOPPING_TARGET)
+        if target not in lists:
+            target = next(iter(lists), None)
         schema = vol.Schema(
             {
-                vol.Required(CONF_INGREDIENTS_LIST, default=current.get(CONF_INGREDIENTS_LIST) or NO_LIST): dropdown,
-                vol.Optional(CONF_BRIDGE_SHOPPING_SOURCE): todo_select,
-                vol.Required(
-                    CONF_BRIDGE_SHOPPING_TARGET, default=current.get(CONF_BRIDGE_SHOPPING_TARGET) or NO_LIST
-                ): dropdown,
-                vol.Optional(CONF_BRIDGE_MEAL_SOURCE): todo_select,
+                vol.Required(SECTION_SHOPPING): section(
+                    vol.Schema(
+                        {
+                            vol.Optional(CONF_BRIDGE_SHOPPING_SOURCE): todo_select,
+                            vol.Required(CONF_BRIDGE_SHOPPING_TARGET, default=target): target_select,
+                        }
+                    )
+                ),
+                vol.Required(SECTION_MEALS): section(
+                    vol.Schema(
+                        {
+                            vol.Optional(CONF_BRIDGE_MEAL_SOURCE): todo_select,
+                            vol.Required(
+                                CONF_INGREDIENTS_LIST, default=options.get(CONF_INGREDIENTS_LIST) or NO_LIST
+                            ): ingredients_select,
+                        }
+                    )
+                ),
             }
         )
         schema = self.add_suggested_values_to_schema(
             schema,
             {
-                CONF_BRIDGE_SHOPPING_SOURCE: current.get(CONF_BRIDGE_SHOPPING_SOURCE),
-                CONF_BRIDGE_MEAL_SOURCE: current.get(CONF_BRIDGE_MEAL_SOURCE),
+                SECTION_SHOPPING: {CONF_BRIDGE_SHOPPING_SOURCE: options.get(CONF_BRIDGE_SHOPPING_SOURCE)},
+                SECTION_MEALS: {CONF_BRIDGE_MEAL_SOURCE: options.get(CONF_BRIDGE_MEAL_SOURCE)},
             },
         )
         return self.async_show_form(step_id="init", data_schema=schema, errors=errors)

@@ -34,23 +34,28 @@
     "step": {
       "init": {
         "title": "Kitchen Hero",
-        "data": {
-          "ingredients_list": "Zutaten geplanter Rezepte auf diese Liste setzen",
-          "bridge_shopping_source": "Einkäufe übernehmen aus",
-          "bridge_shopping_target": "Einkäufe auf diese Liste setzen",
-          "bridge_meal_source": "Mahlzeiten übernehmen aus"
-        },
-        "data_description": {
-          "ingredients_list": "Gilt für Planen per Sprache, Kalender und die Aktion plan_meal.",
-          "bridge_shopping_source": "Neue Einträge dieser Liste wandern auf die Liste darunter.",
-          "bridge_shopping_target": "— bedeutet die erste Liste des Haushalts.",
-          "bridge_meal_source": "Einträge wie „Lasagne für morgen Abend“ werden eingeplant. Ohne Tag: das nächste Abendessen."
-        },
-        "description": "Optional: Einträge anderer To-do-Listen übernehmen, z. B. der Alexa-Einkaufsliste. Übernommene Einträge werden dort gelöscht."
+        "sections": {
+          "shopping": {
+            "name": "Einkaufsliste",
+            "description": "Was du Alexa auf eine Liste setzen lässt, landet hier.",
+            "data": {
+              "bridge_shopping_source": "Von Liste",
+              "bridge_shopping_target": "Nach"
+            }
+          },
+          "meals": {
+            "name": "Essensplan",
+            "description": "Z. B. „Lasagne für morgen Abend“. Ohne Tag: nächstes Abendessen.",
+            "data": {
+              "bridge_meal_source": "Von Liste",
+              "ingredients_list": "Zutaten auf"
+            }
+          }
+        }
       }
     },
     "error": {
-      "same_source": "Einkäufe und Mahlzeiten brauchen zwei verschiedene Listen.",
+      "same_source": "Bitte zwei verschiedene Listen wählen.",
       "own_list": "Eine Liste dieses Haushalts kann keine Quelle sein."
     }
   },
